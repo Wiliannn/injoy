@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سلام</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #fff; color: #111;
+    font-family: Vazirmatn, Tahoma, sans-serif; }
+  #page { height: 100%; display: grid; grid-template-rows: 55% 45%; padding: 24px;
+    transition: filter .25s, opacity .25s; }
+  #page.blur { filter: blur(10px); opacity: .3; }
+  #text { align-self: center; justify-self: center; max-width: 430px; text-align: center;
+    font-size: clamp(1.25rem, 5.5vw, 1.7rem); line-height: 2; }
+  #buttons { display: flex; justify-content: center; align-items: flex-start; gap: 40px; padding-top: 30px; }
+  button { font: 600 1.15rem Vazirmatn, Tahoma, sans-serif; color: #111; background: #fff;
+    border: 2px solid #111; border-radius: 14px; min-width: 120px; padding: 14px 24px;
+    cursor: pointer; touch-action: manipulation; user-select: none; }
+  button:active { background: #111; color: #fff; }
+  button.run { position: fixed; z-index: 3; transition: left .15s, top .15s; }
+  button.run:active { background: #fff; color: #111; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+</style>
+</head>
+<body>
+<main id="page">
+  <p id="text" aria-live="polite"></p>
+  <div id="buttons"></div>
+</main>
+<canvas id="fx"></canvas>
+
+<script>
+// متن‌ها و دکمه‌ها را از همین‌جا عوض کن
+const pages = [
+  { t: 'سلام', b: ['سلام'] },
+  { t: 'خوش اومدین خانوم محمدی. والا راستش می‌خواستم جور دیگه‌ای پیام بدم', b: ['خب'] },
+  { t: 'بعد', b: ['خب'] },
+  { t: 'خیلی منتظر بودم که استوری بذاری که ریپ بزنم', b: ['خب'] },
+  { t: 'که توی اون کار هم خیلی افتضاحم، مثلاً همین خیلی قوی استوری قبلیت', b: ['خب'] },
+  { t: 'دیگه گفتم که اینطوری پا پیش بذارم', b: ['آها', 'چه عالی'], run: 'آها' },
+  { t: 'خب چون من خیلی بلد نیستم و مبتدی‌ام، نمی‌تونم جور دیگه‌ای بیان کنم یا صفحه رو تغییر بدم، پس باید حرفامو بزنم', b: ['خب'] },
+  { t: 'خیلی اهل این چیزا نیستم و اصلاً بلد نیستم، ولی چندبار که تو اینستا استوری کردین، چندبار توی کافه دیدمتون، خوشم اومد ازتون', b: ['خب', 'به درک'], run: 'به درک' },
+  { t: 'می‌تونیم بیشتر آشنا شیم باهم؟', b: ['آره', 'نه'], run: 'نه' },
+  { t: 'چون بلد نیستم که بفهمم جواب شما چی بوده، لطفاً این ایموجی پایین رو دایرکت بفرستین که بدونم زدین روی آره', b: ['ایموجی'], last: true }
+];
+
+const page = document.getElementById('page');
+const textEl = document.getElementById('text');
+const box = document.getElementById('buttons');
+let current = 0, busy = false;
+
+function show(i) {
+  const p = pages[i];
+  textEl.textContent = p.t;
+  box.innerHTML = '';
+  document.querySelectorAll('button.run').forEach(b => b.remove());
+  p.b.forEach(label => {
+    const btn = document.createElement('button');
+    btn.textContent = label;
+    box.appendChild(btn);
+    if (label === p.run) {
+      const away = e => { e.preventDefault(); escape(btn); };
+      btn.addEventListener('pointerdown', away);
+      btn.addEventListener('click', away);
+      btn.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') escape(btn); });
+    } else if (p.last) {
+      btn.onclick = () => {
+        const thumb = document.createElement('div');
+        thumb.textContent = '👍';
+        thumb.style.fontSize = '4rem';
+        btn.replaceWith(thumb);
+      };
+    } else {
+      btn.onclick = () => next(label === 'آره');
+    }
+  });
+}
+
+function next(party) {
+  if (busy) return;
+  busy = true;
+  page.classList.add('blur');
+  if (party) startConfetti();
+  setTimeout(() => {
+    show(++current);
+    page.classList.remove('blur');
+    busy = false;
+  }, party ? 900 : 300);
+}
+
+// دکمه‌ی فراری: کمی جابه‌جا می‌شود و روی متن و دکمه‌ی دیگر نمی‌رود
+function escape(btn) {
+  const r = btn.getBoundingClientRect();
+  if (!btn.classList.contains('run')) {
+    const holder = document.createElement('span');
+    holder.style.cssText = `width:${r.width}px;height:${r.height}px`;
+    btn.replaceWith(holder);
+    btn.classList.add('run');
+    btn.style.left = r.left + 'px';
+    btn.style.top = r.top + 'px';
+    document.body.appendChild(btn);
+  }
+  const blocked = [textEl, ...box.querySelectorAll('button')].map(el => el.getBoundingClientRect());
+  const maxX = innerWidth - r.width - 12, maxY = innerHeight - r.height - 12;
+  for (let n = 0; n < 200; n++) {
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 90 + Math.random() * 90;
+    const x = Math.min(maxX, Math.max(12, r.left + Math.cos(angle) * dist));
+    const y = Math.min(maxY, Math.max(12, r.top + Math.sin(angle) * dist));
+    const hit = blocked.some(o => x < o.right + 10 && x + r.width > o.left - 10 &&
+                                  y < o.bottom + 10 && y + r.height > o.top - 10);
+    if (!hit && Math.hypot(x - r.left, y - r.top) > 60) {
+      btn.style.left = x + 'px';
+      btn.style.top = y + 'px';
+      return;
+    }
+  }
+}
+
+// کاغذرنگی
+const canvas = document.getElementById('fx');
+const ctx = canvas.getContext('2d');
+const colors = ['#e63946', '#ffb703', '#2a9d8f', '#3a86ff', '#ff5d8f', '#8338ec'];
+let bits = [];
+
+function resize() { canvas.width = innerWidth; canvas.height = innerHeight; }
+addEventListener('resize', resize);
+resize();
+
+function burst() {
+  const x = innerWidth * (.15 + Math.random() * .7);
+  const y = innerHeight * (.1 + Math.random() * .5);
+  for (let i = 0; i < 70; i++) {
+    const a = Math.random() * Math.PI * 2, s = 2 + Math.random() * 6;
+    bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 2, rot: Math.random() * 6,
+      life: 120, color: colors[i % colors.length] });
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  bits = bits.filter(p => --p.life > 0);
+  bits.forEach(p => {
+    p.vx *= .97; p.vy = p.vy * .97 + .15;
+    p.x += p.vx; p.y += p.vy; p.rot += .2;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot);
+    ctx.globalAlpha = Math.min(1, p.life / 40);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(-4, -2.5, 8, 5 * Math.abs(Math.sin(p.rot)) + 1);
+    ctx.restore();
+  });
+  requestAnimationFrame(draw);
+}
+
+function startConfetti() {
+  burst(); setTimeout(burst, 250); setTimeout(burst, 500);
+  setInterval(burst, 900);
+  draw();
+}
+
+show(0);
+</script>
+</body>
+</html>
